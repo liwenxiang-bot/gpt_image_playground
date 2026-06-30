@@ -5,9 +5,9 @@ import { callImageApi } from './api'
 
 describe('callImageApi', () => {
   afterEach(() => {
+    vi.useRealTimers()
     vi.restoreAllMocks()
     vi.unstubAllEnvs()
-    vi.useRealTimers()
   })
 
   it.each([false, true])(
@@ -884,6 +884,7 @@ describe('callImageApi', () => {
       images: ['data:image/png;base64,aW1hZ2U='],
     })
     expect(fetchMock).toHaveBeenCalledTimes(3)
+    vi.useRealTimers()
   })
 
   it('does not apply submit timeout to custom async polling after receiving a task id', async () => {
@@ -959,5 +960,6 @@ describe('callImageApi', () => {
     await expect(promise).resolves.toEqual({
       images: ['data:image/png;base64,aW1hZ2U='],
     })
+    vi.useRealTimers()
   })
 })

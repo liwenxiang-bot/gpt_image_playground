@@ -2,7 +2,7 @@ import { useRef, useEffect, useCallback, useState, useMemo, useLayoutEffect } fr
 import { createPortal } from 'react-dom'
 import { ALL_FAVORITES_COLLECTION_ID, deleteFavoriteCollection, getTaskFavoriteCollectionIds, useStore, submitTask, submitAgentMessage, stopAgentResponse, addImageFromFile, createInputImageFromFile, deleteImageIfUnreferenced, removeMultipleTasks, getCachedImage, ensureImageCached, getActiveAgentRounds, taskMatchesFilterStatus, taskMatchesSearchQuery } from '../store'
 import { DEFAULT_PARAMS, type TaskRecord } from '../types'
-import { getActiveApiProfile, getAgentImageApiProfile, normalizeSettings } from '../lib/apiProfiles'
+import { DEFAULT_SETTINGS, getActiveApiProfile, getAgentImageApiProfile, normalizeSettings } from '../lib/apiProfiles'
 import { DEFAULT_FAL_IMAGE_SIZE, getChangedParams, getOutputImageLimitForSettings, normalizeParamsForSettings } from '../lib/paramCompatibility'
 import { getAtImageQuery, getImageMentionLabel, getPromptIndexFromVisibleIndex, getPromptMentionParts, getSelectedImageMentionLabel, getSelectedTextMentionLabel, imageMentionMatches, insertImageMentionAtVisibleRange, insertTextMentionAtVisibleRange, isCursorInSelectedImageMention, stripImageMentionMarkers } from '../lib/promptImageMentions'
 import { normalizeImageSize } from '../lib/size'
@@ -384,6 +384,142 @@ function AtImageOptionThumb({ option }: { option: AtImageOption }) {
   )
 }
 
+function QuickApiKeyModal({
+  value,
+  profileName,
+  apiUrl,
+  error,
+  submitAfterSave,
+  onChange,
+  onClose,
+  onOpenSettings,
+  onSubmit,
+}: {
+  value: string
+  profileName: string
+  apiUrl: string
+  error: string | null
+  submitAfterSave: boolean
+  onChange: (value: string) => void
+  onClose: () => void
+  onOpenSettings: () => void
+  onSubmit: () => void
+}) {
+  const inputRef = useRef<HTMLInputElement>(null)
+  const [showValue, setShowValue] = useState(false)
+
+  useEffect(() => {
+    inputRef.current?.focus()
+  }, [])
+
+  useEffect(() => {
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') onClose()
+    }
+
+    window.addEventListener('keydown', handleKeyDown)
+    return () => window.removeEventListener('keydown', handleKeyDown)
+  }, [onClose])
+
+  return (
+    <div
+      data-no-drag-select
+      className="fixed inset-0 z-[120] flex items-center justify-center p-4"
+      onClick={onClose}
+    >
+      <div className="absolute inset-0 bg-black/25 backdrop-blur-md dark:bg-black/45" />
+      <form
+        className="relative z-10 w-full max-w-sm rounded-3xl border border-white/50 bg-white/95 p-6 shadow-2xl ring-1 ring-black/5 dark:border-white/[0.08] dark:bg-gray-900/95 dark:ring-white/10"
+        onClick={(e) => e.stopPropagation()}
+        onSubmit={(e) => {
+          e.preventDefault()
+          onSubmit()
+        }}
+      >
+        <div className="mb-5 flex items-start justify-between gap-4">
+          <div>
+            <h3 className="text-base font-bold text-gray-800 dark:text-gray-100">填写 API Key</h3>
+            <p className="mt-1 text-sm leading-relaxed text-gray-500 dark:text-gray-400">
+              当前配置：<span className="font-medium text-gray-700 dark:text-gray-200">{profileName}</span>
+            </p>
+            <p className="mt-1 text-sm leading-relaxed text-gray-500 dark:text-gray-400">
+              API URL：<code className="rounded bg-gray-100 px-1 py-0.5 text-xs dark:bg-white/[0.06]">{apiUrl}</code>
+            </p>
+          </div>
+          <button
+            type="button"
+            onClick={onClose}
+            className="rounded-full p-1 text-gray-400 transition hover:bg-gray-100 hover:text-gray-600 dark:hover:bg-white/[0.06] dark:hover:text-gray-200"
+            aria-label="关闭"
+          >
+            <CloseIcon className="h-5 w-5" />
+          </button>
+        </div>
+
+        <label className="block">
+          <span className="mb-1.5 block text-sm text-gray-600 dark:text-gray-300">API Key</span>
+          <div className="relative">
+            <input
+              ref={inputRef}
+              value={value}
+              onChange={(e) => onChange(e.target.value)}
+              type={showValue ? 'text' : 'password'}
+              placeholder="sk-..."
+              className="w-full rounded-xl border border-gray-200/70 bg-white/70 px-3 py-2.5 pr-10 text-sm text-gray-700 outline-none transition focus:border-blue-300 dark:border-white/[0.08] dark:bg-white/[0.03] dark:text-gray-200 dark:focus:border-blue-500/50"
+            />
+            <button
+              type="button"
+              onClick={() => setShowValue((v) => !v)}
+              className="absolute right-2 top-1/2 -translate-y-1/2 p-1 text-gray-400 transition hover:text-gray-600 dark:hover:text-gray-200"
+              aria-label={showValue ? '隐藏 API Key' : '显示 API Key'}
+            >
+              {showValue ? (
+                <svg className="h-4 w-4" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" viewBox="0 0 24 24">
+                  <path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z" />
+                  <circle cx="12" cy="12" r="3" />
+                </svg>
+              ) : (
+                <svg className="h-4 w-4" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" viewBox="0 0 24 24">
+                  <path d="M17.94 17.94A10.07 10.07 0 0 1 12 20c-7 0-11-8-11-8a18.45 18.45 0 0 1 5.06-5.94" />
+                  <path d="M9.9 4.24A9.12 9.12 0 0 1 12 4c7 0 11 8 11 8a18.5 18.5 0 0 1-2.16 3.19" />
+                  <path d="M14.12 14.12a3 3 0 1 1-4.24-4.24" />
+                  <line x1="1" y1="1" x2="23" y2="23" />
+                </svg>
+              )}
+            </button>
+          </div>
+          <a
+            href="https://api.9e.lv/console/token"
+            target="_blank"
+            rel="noopener noreferrer"
+            className="mt-1.5 inline-flex text-xs font-medium text-blue-500 transition-colors hover:text-blue-600 dark:text-blue-400 dark:hover:text-blue-300"
+          >
+            获取 API Key
+          </a>
+        </label>
+
+        {error && <div className="mt-2 text-xs text-red-500 dark:text-red-400">{error}</div>}
+
+        <div className="mt-6 flex gap-2">
+          <button
+            type="button"
+            onClick={onOpenSettings}
+            className="flex-1 rounded-lg border border-gray-200 py-2 text-sm text-gray-600 transition hover:bg-gray-50 dark:border-white/[0.08] dark:text-gray-400 dark:hover:bg-white/[0.06]"
+          >
+            完整设置
+          </button>
+          <button
+            type="submit"
+            className="flex-1 rounded-lg bg-blue-500 py-2 text-sm font-medium text-white transition hover:bg-blue-600"
+          >
+            {submitAfterSave ? '保存并生成' : '保存'}
+          </button>
+        </div>
+      </form>
+    </div>
+  )
+}
+
 export default function InputBar() {
   const prompt = useStore((s) => s.prompt)
   const appMode = useStore((s) => s.appMode)
@@ -687,6 +823,9 @@ export default function InputBar() {
   )
   const [nInput, setNInput] = useState(String(params.n))
   const [nInputFocused, setNInputFocused] = useState(false)
+  const [quickApiKeyOpen, setQuickApiKeyOpen] = useState(false)
+  const [quickApiKeyInput, setQuickApiKeyInput] = useState('')
+  const [quickApiKeyError, setQuickApiKeyError] = useState<string | null>(null)
   const dragCounter = useRef(0)
   const isMobile = useIsMobile()
 
@@ -717,7 +856,11 @@ export default function InputBar() {
     : hasSubmitApiConfig
     ? maskDraft ? '遮罩编辑' : '生成图像'
     : '请先配置 API'
-  const submitTooltipText = activeAgentIsRunning ? '停止生成' : '尚未完成 API 配置，请在右上角设置中进行'
+  const submitTooltipText = activeAgentIsRunning
+    ? '停止生成'
+    : appMode === 'agent'
+    ? '尚未完成 Agent API 配置，请在设置中进行'
+    : '点击填写 API Key'
   const promptPlaceholder = '描述你想生成的图片，可输入 @ 来指定参考图...'
   const submitCurrentMode = useCallback(() => {
     if (appMode === 'agent') {
@@ -729,6 +872,49 @@ export default function InputBar() {
   const stopActiveAgentResponse = useCallback(() => {
     stopAgentResponse(activeAgentConversationId)
   }, [activeAgentConversationId])
+  const openQuickApiKeyModal = useCallback(() => {
+    setQuickApiKeyInput(activeProfile.apiKey)
+    setQuickApiKeyError(null)
+    setQuickApiKeyOpen(true)
+  }, [activeProfile.apiKey])
+  const saveQuickApiKey = useCallback(() => {
+    const apiKey = quickApiKeyInput.trim()
+    if (!apiKey) {
+      setQuickApiKeyError('请输入 API Key')
+      return
+    }
+
+    const baseUrl = activeProfile.baseUrl.trim() || DEFAULT_SETTINGS.baseUrl
+    const profiles = settings.profiles.map((profile) =>
+      profile.id === activeProfile.id ? { ...profile, baseUrl, apiKey } : profile,
+    )
+    const hasProfile = settings.profiles.some((profile) => profile.id === activeProfile.id)
+    const nextSettings = normalizeSettings(hasProfile
+      ? { ...settings, profiles }
+      : { ...settings, baseUrl, apiKey },
+    )
+
+    setSettings(nextSettings)
+    setQuickApiKeyOpen(false)
+    setQuickApiKeyError(null)
+    showToast('API Key 已保存', 'success')
+    if (prompt.trim()) window.setTimeout(submitCurrentMode, 0)
+  }, [activeProfile.baseUrl, activeProfile.id, prompt, quickApiKeyInput, setSettings, settings, showToast, submitCurrentMode])
+  const handleSubmitButtonClick = useCallback(() => {
+    if (activeAgentIsRunning) {
+      stopActiveAgentResponse()
+      return
+    }
+    if (hasSubmitApiConfig) {
+      submitCurrentMode()
+      return
+    }
+    if (appMode === 'agent') {
+      setShowSettings(true, settings.agentApiConfigMode === 'off' ? 'api' : 'agent')
+      return
+    }
+    openQuickApiKeyModal()
+  }, [activeAgentIsRunning, appMode, hasSubmitApiConfig, openQuickApiKeyModal, setShowSettings, settings.agentApiConfigMode, stopActiveAgentResponse, submitCurrentMode])
   const syncPromptFromContentEditable = useCallback(() => {
     const el = textareaRef.current
     if (!el) return
@@ -1943,6 +2129,27 @@ export default function InputBar() {
         />
       )}
 
+      {quickApiKeyOpen && createPortal(
+        <QuickApiKeyModal
+          value={quickApiKeyInput}
+          profileName={activeProfile.name}
+          apiUrl={activeProfile.baseUrl.trim() || DEFAULT_SETTINGS.baseUrl}
+          error={quickApiKeyError}
+          submitAfterSave={Boolean(prompt.trim())}
+          onChange={(value) => {
+            setQuickApiKeyInput(value)
+            setQuickApiKeyError(null)
+          }}
+          onClose={() => setQuickApiKeyOpen(false)}
+          onOpenSettings={() => {
+            setQuickApiKeyOpen(false)
+            setShowSettings(true, 'api')
+          }}
+          onSubmit={saveQuickApiKey}
+        />,
+        document.body,
+      )}
+
       <div data-input-bar className="fixed bottom-4 sm:bottom-6 left-1/2 -translate-x-1/2 z-30 w-full max-w-4xl px-3 sm:px-4 transition-all duration-300">
         <InputBatchBars
           showFavoriteCollectionBatchBar={showFavoriteCollectionBatchBar}
@@ -2128,7 +2335,7 @@ export default function InputBar() {
                 >
                   <ButtonTooltip visible={(activeAgentIsRunning || !hasSubmitApiConfig) && submitHover} text={submitTooltipText} />
                   <button
-                    onClick={() => activeAgentIsRunning ? stopActiveAgentResponse() : hasSubmitApiConfig ? submitCurrentMode() : setShowSettings(true)}
+                    onClick={handleSubmitButtonClick}
                     disabled={activeAgentIsRunning ? false : hasSubmitApiConfig ? !canSubmit : false}
                     className={`p-2.5 rounded-xl transition-all shadow-sm hover:shadow ${
                       activeAgentIsRunning
@@ -2235,7 +2442,7 @@ export default function InputBar() {
                 >
                   <ButtonTooltip visible={(activeAgentIsRunning || !hasSubmitApiConfig) && submitHover} text={submitTooltipText} />
                   <button
-                    onClick={() => activeAgentIsRunning ? stopActiveAgentResponse() : hasSubmitApiConfig ? submitCurrentMode() : setShowSettings(true)}
+                    onClick={handleSubmitButtonClick}
                     disabled={activeAgentIsRunning ? false : hasSubmitApiConfig ? !canSubmit : false}
                     aria-label={submitButtonAriaLabel}
                     className={`w-full flex items-center justify-center gap-2 py-2.5 rounded-xl text-sm font-medium transition-all shadow-sm ${
